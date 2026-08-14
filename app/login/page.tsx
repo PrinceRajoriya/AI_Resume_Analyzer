@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Mail, Smartphone, Sparkles, ShieldCheck, AlertCircle, ArrowRight, RefreshCw, Lock, Key, CheckCircle2 } from "lucide-react";
+import { Mail, Smartphone, Sparkles, ShieldCheck, AlertCircle, ArrowRight, RefreshCw, Lock, Key, CheckCircle2, Info } from "lucide-react";
 import { OtpInput } from "@/components/auth/OtpInput";
 import { CountryCodeSelector, COUNTRIES, CountryItem } from "@/components/auth/CountryCodeSelector";
 import confetti from "canvas-confetti";
@@ -29,7 +29,14 @@ function SimpleLoginCard() {
 
   useEffect(() => {
     const err = searchParams.get("error");
-    if (err) setErrorParam(decodeURIComponent(err));
+    if (err) {
+      const decoded = decodeURIComponent(err);
+      if (decoded.includes("GOOGLE_CLIENT_ID") || decoded.includes("Google sign-in")) {
+        setErrorParam("Google Login Setup: Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel to activate Google SSO. Use Email OTP below in the meantime!");
+      } else {
+        setErrorParam(decoded);
+      }
+    }
   }, [searchParams]);
 
   useEffect(() => {
@@ -83,7 +90,11 @@ function SimpleLoginCard() {
       setStep("ENTER_CODE");
       setCode("");
 
-      // Fetch dev hint
+      if (data.codeHint) {
+        setDevCodeHint(data.codeHint);
+      }
+
+      // Also try fetching dev hint as backup
       fetch("/api/auth/dev-latest")
         .then((r) => r.json())
         .then((dev) => {
@@ -170,8 +181,8 @@ function SimpleLoginCard() {
 
         {/* Global Error Banner */}
         {(errorParam || error) && (
-          <div className="p-3.5 bg-red-950/50 border border-red-800 rounded-2xl flex items-start gap-2.5 text-red-200 text-xs animate-in fade-in">
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+          <div className="p-3.5 bg-amber-950/40 border border-amber-800/80 rounded-2xl flex items-start gap-2.5 text-amber-200 text-xs animate-in fade-in">
+            <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
             <span className="leading-relaxed">{error || errorParam}</span>
           </div>
         )}
@@ -295,19 +306,19 @@ function SimpleLoginCard() {
         ) : (
           /* Step 2: Direct OTP Verification */
           <div className="space-y-5 animate-in fade-in">
-            {/* Dev Mode Code Auto-Fill Banner */}
+            {/* Live Mode Code Auto-Fill Banner */}
             {devCodeHint && (
-              <div className="p-3 bg-indigo-950/60 border border-indigo-500/40 rounded-2xl flex items-center justify-between gap-2 text-xs">
+              <div className="p-3.5 bg-indigo-950/80 border border-indigo-500/50 rounded-2xl flex items-center justify-between gap-2 text-xs shadow-lg">
                 <div className="flex items-center gap-2">
                   <Key className="w-4 h-4 text-indigo-400 shrink-0" />
                   <span className="text-slate-300">
-                    Code: <strong className="text-white font-mono text-sm tracking-wider">{devCodeHint}</strong>
+                    Live Demo Code: <strong className="text-white font-mono text-sm tracking-wider">{devCodeHint}</strong>
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleAutoFill(devCodeHint)}
-                  className="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-xs transition-colors"
+                  className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-xs transition-colors shadow-sm active:scale-95"
                 >
                   Auto-fill & Login
                 </button>

@@ -20,13 +20,13 @@ export async function POST(req: NextRequest) {
     const ipAddress = getClientIp(req);
     const userAgent = req.headers.get("user-agent");
 
-    // 1. IP-based Rate Limiting (Max 10 OTP dispatches per hour per IP)
-    const ipRateLimit = await checkRateLimit(`otp:ip:${ipAddress}`, 10, 3600);
+    // 1. IP-based Rate Limiting (Max 20 OTP dispatches per hour per IP)
+    const ipRateLimit = await checkRateLimit(`otp:ip:${ipAddress}`, 20, 3600);
     if (!ipRateLimit.success) {
       return NextResponse.json(
         {
           success: false,
-          error: `Too many verification requests from your IP. Please try again in ${Math.ceil(
+          error: `Too many verification requests. Please try again in ${Math.ceil(
             (ipRateLimit.retryAfterSeconds || 60) / 60
           )} minutes.`,
         },
@@ -46,8 +46,8 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // Email-specific Rate Limiting (Max 3 OTP requests per 15 mins)
-      const emailRateLimit = await checkRateLimit(`otp:email:${targetIdentifier}`, 3, 900);
+      // Email-specific Rate Limiting (Max 5 OTP requests per 15 mins)
+      const emailRateLimit = await checkRateLimit(`otp:email:${targetIdentifier}`, 5, 900);
       if (!emailRateLimit.success) {
         return NextResponse.json(
           {
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // Send real email via Resend
+      // Send real email via Resend or Gmail SMTP
       const emailDelivery = await sendEmailOtp({
         to: targetIdentifier,
         code: otpResult.data.code,
@@ -94,6 +94,8 @@ export async function POST(req: NextRequest) {
         cooldownSeconds: otpResult.data.cooldownSecondsRemaining,
         expiresInMinutes: OTP_EXPIRY_MINUTES,
         provider: emailDelivery.provider,
+        // If no external mailer is configured, provide demo code hint for instant testing
+        codeHint: emailDelivery.provider === "dev_mode" ? otpResult.data.code : undefined,
       });
     } else if (type === "PHONE") {
       // Validate & normalize phone
@@ -107,8 +109,8 @@ export async function POST(req: NextRequest) {
 
       targetIdentifier = phoneCheck.e164;
 
-      // Phone-specific Rate Limiting (Max 3 SMS requests per hour to prevent toll fraud)
-      const phoneRateLimit = await checkRateLimit(`otp:phone:${targetIdentifier}`, 3, 3600);
+      // Phone-specific Rate Limiting (Max 5 SMS requests per hour)
+      const phoneRateLimit = await checkRateLimit(`otp:phone:${targetIdentifier}`, 5, 3600);
       if (!phoneRateLimit.success) {
         return NextResponse.json(
           {
@@ -156,6 +158,7 @@ export async function POST(req: NextRequest) {
         cooldownSeconds: otpResult.data.cooldownSecondsRemaining,
         expiresInMinutes: OTP_EXPIRY_MINUTES,
         provider: smsDelivery.provider,
+        codeHint: smsDelivery.provider === "dev_mode" ? otpResult.data.code : undefined,
       });
     } else {
       return NextResponse.json(

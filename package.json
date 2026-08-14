@@ -19,6 +19,7 @@
     "lucide-react": "^0.475.0",
     "mammoth": "^1.12.1",
     "next": "^14.2.24",
+    "nodemailer": "^9.0.5",
     "otplib": "^13.4.1",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^20.17.19",
+    "@types/nodemailer": "^8.0.1",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "autoprefixer": "^10.4.20",
