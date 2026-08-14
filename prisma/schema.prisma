@@ -1,0 +1,134 @@
+// Prisma Schema for AI Resume Analyzer Enterprise Authentication & Career Suite
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  phone         String?   @unique
+  phoneVerified DateTime?
+  image         String?
+  role          String    @default("USER") // USER, ADMIN
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  auditLogs     AuditLog[]
+  resumes       ResumeAnalysis[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String  // "oauth"
+  provider          String  // "google", etc.
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expiresAt    DateTime
+  ipAddress    String?
+  userAgent    String?
+  deviceInfo   String?
+  lastActiveAt DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([sessionToken])
+}
+
+model OtpToken {
+  id                String    @id @default(cuid())
+  identifier        String    // Email address or E.164 phone number
+  hashedCode        String    // SHA-256 hash of 6-digit numeric OTP
+  type              String    // "EMAIL" | "PHONE"
+  expiresAt         DateTime
+  attempts          Int       @default(0)
+  maxAttempts       Int       @default(3)
+  resendAvailableAt DateTime
+  consumedAt        DateTime?
+  ipAddress         String?
+  createdAt         DateTime  @default(now())
+
+  @@index([identifier, type])
+  @@index([expiresAt])
+}
+
+model RateLimitRecord {
+  id         String   @id @default(cuid())
+  key        String   @unique // e.g. "otp:ip:127.0.0.1" or "otp:phone:+1234567890"
+  points     Int      @default(0)
+  resetAt    DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([key, resetAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String   // "LOGIN_GOOGLE", "LOGIN_EMAIL_OTP", "LOGIN_PHONE_OTP", "ACCOUNT_LINKED", "SESSION_REVOKED", "ACCOUNT_DELETED", etc.
+  ipAddress  String?
+  userAgent  String?
+  details    String?  // JSON string
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+model ResumeAnalysis {
+  id                String   @id @default(cuid())
+  userId            String
+  resumeTitle       String   @default("Untitled Resume")
+  fileName          String?
+  targetRole        String?
+  rawText           String
+  overallScore      Int      // 0 - 100
+  atsScore          Int      // 0 - 100
+  skills            String   // JSON string array
+  strengths         String   // JSON string array
+  improvements      String   // JSON string array
+  missingKeywords   String   // JSON string array
+  bulletSuggestions String   // JSON string array
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
